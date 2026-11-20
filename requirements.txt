@@ -2,10 +2,10 @@ fastapi==0.115.0
 uvicorn[standard]==0.32.0
 pydantic==2.13.5
 pydantic-settings==2.6.0
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 google-genai==2.24.0
 qdrant-client==1.19.1
-langgraph==1.2.11
+langgraph==1.2.14
 # shared store for rate limits and chat history (Render Key Value)
 redis==8.1.0
 # imported directly to recognise Gemini call timeouts (google-genai uses it)
