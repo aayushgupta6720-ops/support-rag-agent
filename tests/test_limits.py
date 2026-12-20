@@ -13,6 +13,7 @@ from app.api.body_limit import BodySizeLimit
 from app.api.ratelimit import Limit, RateLimiter, RedisRateLimiter, build_rate_limiters, client_key
 from app.core.config import get_settings
 from app.main import app
+from tests.app_state import set_state
 
 
 @pytest.fixture
@@ -25,7 +26,7 @@ def agent_calls(monkeypatch):
 
     monkeypatch.setattr(routes, "run_agent", fake_run_agent)
     monkeypatch.setattr(routes, "log_event", lambda **fields: None)
-    monkeypatch.setattr(app.state, "answer_cache", None)  # these count every request reaching the agent
+    set_state(monkeypatch, "answer_cache", None)  # these count every request reaching the agent
     return calls
 
 
@@ -34,7 +35,7 @@ def behind_render(monkeypatch):
     """The live setup: visitors identified by Cloudflare's header."""
     settings = get_settings()
     monkeypatch.setattr(settings, "client_ip_header", "CF-Connecting-IP")
-    monkeypatch.setattr(app.state, "rate_limiters", build_rate_limiters(settings))
+    set_state(monkeypatch, "rate_limiters", build_rate_limiters(settings))
 
 
 def _ask(client, visitor, **headers):
@@ -69,7 +70,7 @@ def test_every_visitor_shares_one_daily_budget_of_new_questions(agent_calls, mon
     settings = get_settings()
     monkeypatch.setattr(settings, "client_ip_header", "CF-Connecting-IP")
     monkeypatch.setattr(settings, "chat_limit_all_per_day", 4)
-    monkeypatch.setattr(app.state, "rate_limiters", build_rate_limiters(settings))
+    set_state(monkeypatch, "rate_limiters", build_rate_limiters(settings))
     client = TestClient(app)
     assert [_ask(client, f"198.51.100.{i}").status_code for i in range(4)] == [200] * 4
 
@@ -93,8 +94,8 @@ def test_a_cached_answer_costs_nothing_from_the_shared_budget(monkeypatch):
     monkeypatch.setattr(routes, "log_event", lambda **fields: None)
     monkeypatch.setattr(settings, "client_ip_header", "CF-Connecting-IP")
     monkeypatch.setattr(settings, "chat_limit_all_per_day", 1)
-    monkeypatch.setattr(app.state, "rate_limiters", build_rate_limiters(settings))
-    monkeypatch.setattr(app.state, "answer_cache", build_answer_cache(settings))
+    set_state(monkeypatch, "rate_limiters", build_rate_limiters(settings))
+    set_state(monkeypatch, "answer_cache", build_answer_cache(settings))
     client = TestClient(app)
 
     assert [_ask(client, f"198.51.100.{i}").status_code for i in range(3)] == [200] * 3  # same question
@@ -105,7 +106,7 @@ def test_a_cached_answer_costs_nothing_from_the_shared_budget(monkeypatch):
 
 def test_a_visitor_over_the_limit_is_refused_when_counts_are_in_redis(agent_calls, behind_render, monkeypatch):
     redis = fakeredis.FakeAsyncRedis(server=fakeredis.FakeServer())
-    monkeypatch.setattr(app.state, "rate_limiters", build_rate_limiters(get_settings(), redis))
+    set_state(monkeypatch, "rate_limiters", build_rate_limiters(get_settings(), redis))
     with TestClient(app) as client:  # one event loop for the fake Redis client
         codes = [_ask(client, "198.51.100.4").status_code for _ in range(7)]
     assert codes == [200] * 6 + [429] and len(agent_calls) == 6

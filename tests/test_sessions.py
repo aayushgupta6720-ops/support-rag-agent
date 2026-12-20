@@ -11,6 +11,7 @@ from app.agent.history import Turn
 from app.api.sessions import MemorySessionStore, RedisSessionStore
 from app.core.config import Settings, get_settings
 from app.main import app
+from tests.app_state import set_state
 
 
 @pytest.fixture
@@ -24,7 +25,7 @@ def agent(monkeypatch):
 
     monkeypatch.setattr(routes, "run_agent", fake_run_agent)
     monkeypatch.setattr(routes, "log_event", lambda **fields: None)
-    monkeypatch.setattr(app.state, "answer_cache", None)  # these count every request reaching the agent
+    set_state(monkeypatch, "answer_cache", None)  # these count every request reaching the agent
     return seen
 
 
@@ -89,7 +90,7 @@ def test_a_failed_answer_is_not_added_to_the_history(agent, behind_render, monke
 
 
 def test_history_keeps_only_the_last_few_exchanges(agent, behind_render, monkeypatch):
-    monkeypatch.setattr(app.state, "sessions", MemorySessionStore(max_exchanges=2, ttl_s=1800))
+    set_state(monkeypatch, "sessions", MemorySessionStore(max_exchanges=2, ttl_s=1800))
     client = TestClient(app)
     for i in range(4):
         _ask(client, f"q{i}", session_id="s1")
@@ -162,7 +163,7 @@ async def test_while_redis_is_down_sessions_are_kept_in_the_process(monkeypatch)
 def test_each_answer_says_how_many_earlier_messages_it_could_see(agent, behind_render, monkeypatch):
     # the widget compares this with its own transcript to spot an expired session
     now = [0.0]
-    monkeypatch.setattr(app.state, "sessions", MemorySessionStore(max_exchanges=3, ttl_s=1800, clock=lambda: now[0]))
+    set_state(monkeypatch, "sessions", MemorySessionStore(max_exchanges=3, ttl_s=1800, clock=lambda: now[0]))
     client = TestClient(app)
     first = _ask(client, "How do I get a refund?").json()
     assert first["history_turns"] == 0

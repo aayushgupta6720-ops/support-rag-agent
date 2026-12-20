@@ -1,7 +1,6 @@
 import pytest
 
 import app.core.generation
-import app.main
 import app.rag.embeddings
 import app.rag.qdrant_store
 from app.api.answer_cache import build_answer_cache
@@ -9,6 +8,7 @@ from app.api.feedback import build_feedback_store, build_issued_answers
 from app.api.ratelimit import build_rate_limiters
 from app.api.sessions import build_session_store
 from app.core.config import get_settings
+from tests.app_state import set_state
 
 
 def _no_network(*args, **kwargs):
@@ -35,8 +35,8 @@ def block_external_services(monkeypatch):
 @pytest.fixture(autouse=True)
 def fresh_app_state(monkeypatch):
     """Each test starts with no requests counted and no chat history."""
-    monkeypatch.setattr(app.main.app.state, "rate_limiters", build_rate_limiters(get_settings()))
-    monkeypatch.setattr(app.main.app.state, "sessions", build_session_store(get_settings()))
-    monkeypatch.setattr(app.main.app.state, "answer_cache", build_answer_cache(get_settings()))
-    monkeypatch.setattr(app.main.app.state, "feedback", build_feedback_store(get_settings()))
-    monkeypatch.setattr(app.main.app.state, "issued_answers", build_issued_answers(get_settings()))
+    set_state(monkeypatch, "rate_limiters", build_rate_limiters(get_settings()))
+    set_state(monkeypatch, "sessions", build_session_store(get_settings()))
+    set_state(monkeypatch, "answer_cache", build_answer_cache(get_settings()))
+    set_state(monkeypatch, "feedback", build_feedback_store(get_settings()))
+    set_state(monkeypatch, "issued_answers", build_issued_answers(get_settings()))

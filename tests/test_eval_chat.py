@@ -9,13 +9,14 @@ from app.core.config import get_settings
 from app.eval.judge import JudgeResult
 from app.main import app
 from scripts import eval_chat
+from tests.app_state import set_state
 
 
 def test_conversations_go_through_chat_with_their_history_and_first_questions_hit_the_cache(monkeypatch, tmp_path):
     settings = get_settings()
     for name in ("chat_limit_per_minute", "chat_limit_per_day", "chat_limit_all_per_day"):
         monkeypatch.setattr(settings, name, 0)
-    monkeypatch.setattr(app.state, "rate_limiters", build_rate_limiters(settings))
+    set_state(monkeypatch, "rate_limiters", build_rate_limiters(settings))
     asked = []
 
     async def fake_run_agent(query, history=None):
